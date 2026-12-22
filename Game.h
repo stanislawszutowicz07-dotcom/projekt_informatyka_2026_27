@@ -5,6 +5,8 @@
 #include <cmath>
 #include <algorithm>
 #include <SFML/System/Clock.hpp>
+#include <string>
+#include <stdexcept>
 
 class Paletka {
     private:
@@ -233,6 +235,9 @@ class Game {
         float szer, wys;
         bool koniec = false;
         Ending scenario;
+        int score = 0;
+        sf::Font font;
+        sf::Text licznik;
         
     public:
         Game(float szer, float wys);
@@ -244,6 +249,7 @@ class Game {
         GameSave zrobZdjecie() const;
         bool zapiszZdjecie(const std::string& plik) const;
         bool wczytajGre(const std::string& plik);
+        int getPunkty() const {return score;};
 };
 
 Game::Game(float szer, float wys)
@@ -266,11 +272,16 @@ Game::Game(float szer, float wys)
             bloki.emplace_back(sf::Vector2f(posX, posY), sf::Vector2f(ROZMIAR_BLOKU_X, ROZMIAR_BLOKU_Y), L);
         };
     }
+    if (!font.loadFromFile("LiberationSans-Regular.ttf"))
+        throw std::runtime_error("Nie mozna wczytac czcionki");
+    licznik.setFont(font);
+    licznik.setCharacterSize(20);
+    licznik.setFillColor(sf::Color::White);
 };
 
 GameSave Game::zrobZdjecie() const {
     GameSave s;
-    s.capture(x1, p1, bloki);
+    s.capture(x1, p1, bloki, score);
     return s;
 };
 
@@ -282,7 +293,7 @@ bool Game::zapiszZdjecie(const std::string& plik) const {
 bool Game::wczytajGre(const std::string& plik){
     GameSave s;
     if (!s.loadFromFile(plik)) return false;
-    s.apply(x1, p1, bloki);
+    s.apply(x1, p1, bloki, score);
     return true;
 }
 
@@ -293,6 +304,8 @@ bool Game::wczytajGre(const std::string& plik){
         //        window.close();
         //}
 //}
+
+
 
 void Game::update(sf::Time dt){
     p1.przesun();
@@ -305,6 +318,8 @@ void Game::update(sf::Time dt){
         if (!blok.isDestroyed() && p1.kolizjaBlok(blok.getGlobalBounds())) {
             blok.trafienie();
             p1.przesun();
+            score = score + 1;
+            std::cout << score << "\n" ;
             break;
         }
     }
@@ -325,6 +340,25 @@ void Game::render(sf::RenderTarget& target){
     for (const Stone& blok : bloki){
         blok.draw(target);
     };
+
+    licznik.setFont(font);
+    licznik.setString(std::to_string(score));
+    sf::FloatRect b = licznik.getLocalBounds();
+    licznik.setOrigin(b.left + b.width, b.top + b.height);
+    licznik.setPosition(szer - 10, wys - 10);
+    target.draw(licznik);
+}
+
+bool zapiszWynik(int punkty, Ending e, const std::string& plik = "scoreboard.txt"){
+    std::ofstream f(plik, std::ios::app);
+    if (!f) return false;
+
+    std::time_t t = std::time(nullptr);
+    char data[32];
+    std::strftime(data, sizeof data, "%Y-%m-%d %H:%M", std::localtime(&t));
+
+    f << data << " " << punkty << " " << (e == Ending::Win ? "Wygrana" : "Przegrana") << "\n";
+    return f.good();
 }
 
 //void Game::run(){

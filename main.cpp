@@ -1,17 +1,14 @@
 #pragma once
 #include "menu.h"   
 #include "Game.h"
+#include "scores.h"
 
 
 enum class GameState { Menu, Loading, Playing, Scores, Exiting, Display };
 
 void zakonczGre(Ending e, GameState& stan) {
 	switch (e) {
-		case Ending::Win: {
-			std::cout << "Wygrales!\n"; 
-			
-			break;
-		}
+		case Ending::Win: std::cout << "Wygrales!\n"; break;
 		case Ending::Lose: std::cout << "Przegrales!\n"; break;
 		case Ending::Secret_3rd_option: std::cout << "Sicnorp\n"; break;
 	}
@@ -32,6 +29,7 @@ int main()
 	sf::Time dt = zegar.restart();
 	GameSave snapshot;
 	SplashScreen splash(window.getSize().x, window.getSize().y, "error");
+	ScoresScreen scores(window.getSize().x, window.getSize().y);
 	//Game savesnapshot;
 	window.setFramerateLimit(60);
 	// petla wieczna - dopoki okno jest otwarte
@@ -80,6 +78,7 @@ int main()
 					{
 						std::cout << "Najlepsze wyniki..." << std::endl;
 						menu_selected_flag = 1;
+						scores.load();
 						currentState = GameState::Scores;
 						break;
 					}
@@ -106,6 +105,12 @@ int main()
 					if (event.key.code == sf::Keyboard::F5) {
 						game.zapiszZdjecie("zapis.txt");
 						std::cout <<"Zdjecie: " << snapshot.getBlocks().size() << "blokow\n";
+					}
+				}
+				if (currentState == GameState::Scores) {
+					if (event.key.code == sf::Keyboard::Escape){
+						menu_selected_flag = 0;
+						currentState = GameState::Menu;
 					}
 				}
 					
@@ -136,6 +141,8 @@ int main()
 			if (game.czyKoniec()){
 				//currentState = GameState::Menu;
 				if (game.getEnding() == Ending::Win){
+					Ending e = game.getEnding();
+					zapiszWynik(game.getPunkty(), e);
 					window.clear();
 					SplashScreen splash(window.getSize().x, window.getSize().y, "Wygrales!");
 					splash.draw(window);
@@ -143,6 +150,8 @@ int main()
 					myDelay(2000);
 				}
 				if (game.getEnding() == Ending::Lose){
+					Ending e = game.getEnding();
+					zapiszWynik(game.getPunkty(), e);
 					currentState = GameState::Display;
 					window.clear();
 					SplashScreen splash(window.getSize().x, window.getSize().y, "Przegrales!");
@@ -161,6 +170,9 @@ int main()
 		if(currentState == GameState::Menu)
 			menu.draw(window);
 			
+		if(currentState == GameState::Scores)
+			scores.draw(window);
+		
 		if(currentState == GameState::Display)
 			splash.draw(window);
 		// ostatnia czynnosc - wyswietl okno wraz zawartoscia

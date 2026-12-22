@@ -14,14 +14,16 @@ private:
     sf::Vector2f ballPosition;
     sf::Vector2f ballVelocity;
     std::vector<BlockData> blocks;
+    int punkty = 0;
 
 public:
     void capture(const Paletka& paletka, const Pilka& pilka,
-                 const std::vector<Stone>& bloki)
+                 const std::vector<Stone>& bloki, int pkt)
     {
         paddlePosition = sf::Vector2f(paletka.getX(), paletka.getY());
         ballPosition   = sf::Vector2f(pilka.getx(), pilka.gety());
         ballVelocity   = sf::Vector2f(pilka.getVx(), pilka.getVy());
+        punkty = pkt;
 
         blocks.clear();
         blocks.reserve(bloki.size());
@@ -32,7 +34,7 @@ public:
     }
     bool saveToFile(const std::string& filename);
     bool loadFromFile(const std::string& filename);
-    void apply(Paletka& p, Pilka& b, std::vector<Stone>& stones) const;
+    void apply(Paletka& p, Pilka& b, std::vector<Stone>& stones, int& pkt) const;
 
     // gettery, przydadzą się przy wczytywaniu stanu
     const sf::Vector2f& getPaddlePosition() const { return paddlePosition; }
@@ -49,6 +51,8 @@ bool GameSave::saveToFile(const std::string& filename){
 
     file << ballPosition.x << " " << ballPosition.y << "\n"
          << ballVelocity.x << " " << ballVelocity.y << "\n";
+
+    file << punkty << "\n";
 
     file <<blocks.size() << "\n";
 
@@ -67,10 +71,12 @@ bool GameSave::loadFromFile(const std::string& filename){
     std::string label;
     sf::Vector2f paddle, ballPos, ballVel;
     int blocksCount = 0;
+    int pkt = 0;
 
     if (!(file >> paddle.x >> paddle.y)) return false;
     if (!(file >> ballPos.x >> ballPos.y)) return false;
     if (!(file >> ballVel.x >> ballVel.y)) return false;
+    if (!(file >> pkt)) return false;
     if (!(file >> blocksCount) || blocksCount < 0 || blocksCount > 10000) return false;
     
     //file >> label >> blocksCount;
@@ -93,6 +99,7 @@ bool GameSave::loadFromFile(const std::string& filename){
     paddlePosition = paddle;
     ballPosition = ballPos;
     ballVelocity = ballVel;
+    punkty = pkt;
     blocks = loaded;
 
     std::cout << "paddle " << paddlePosition.x << " " << paddlePosition.y
@@ -103,13 +110,15 @@ bool GameSave::loadFromFile(const std::string& filename){
     return true;
 }
 
-void GameSave::apply(Paletka& p, Pilka& b, std::vector<Stone>& stones) const {
+void GameSave::apply(Paletka& p, Pilka& b, std::vector<Stone>& stones, int& pkt) const {
 
     p.setPosition(paddlePosition);
 
     b.reset(ballPosition, ballVelocity);
 
     sf::Vector2f size = stones.empty() ? sf::Vector2f(100.f, 25.f) : stones[0].getSize();
+
+    pkt = punkty;
 
     stones.clear();
 
