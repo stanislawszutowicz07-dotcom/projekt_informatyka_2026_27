@@ -3,18 +3,22 @@
 #include "Game.h"
 
 
-enum class GameState { Menu, Playing, Scores, Exiting };
+enum class GameState { Menu, Loading, Playing, Scores, Exiting, Display };
 
 void zakonczGre(Ending e, GameState& stan) {
 	switch (e) {
-		case Ending::Win: std::cout << "Wygrales!\n"; break;
+		case Ending::Win: {
+			std::cout << "Wygrales!\n"; 
+			
+			break;
+		}
 		case Ending::Lose: std::cout << "Przegrales!\n"; break;
 		case Ending::Secret_3rd_option: std::cout << "Sicnorp\n"; break;
 	}
 	stan = GameState::Menu;
 }
 
-enum class GameState { Menu, Playing, Scores, Exiting };
+
 
 int main()
 {
@@ -26,6 +30,9 @@ int main()
 	GameState currentState = GameState::Menu;
 	sf::Clock zegar;
 	sf::Time dt = zegar.restart();
+	GameSave snapshot;
+	SplashScreen splash(window.getSize().x, window.getSize().y, "error");
+	//Game savesnapshot;
 	window.setFramerateLimit(60);
 	// petla wieczna - dopoki okno jest otwarte
 	while (window.isOpen())
@@ -60,8 +67,16 @@ int main()
 						currentState = GameState::Playing;
     					break;
 					}
-						
+					
 					if (event.key.code == sf::Keyboard::Enter && menu.getSelectedItem() == 1)
+					{
+						std::cout << "Wczytuje gre..." << std::endl;
+						menu_selected_flag = 1;
+						currentState = GameState::Loading;
+    					break;
+					}
+
+					if (event.key.code == sf::Keyboard::Enter && menu.getSelectedItem() == 2)
 					{
 						std::cout << "Najlepsze wyniki..." << std::endl;
 						menu_selected_flag = 1;
@@ -69,7 +84,7 @@ int main()
 						break;
 					}
 						
-					if (event.key.code == sf::Keyboard::Enter && menu.getSelectedItem() == 2)
+					if (event.key.code == sf::Keyboard::Enter && menu.getSelectedItem() == 3)
 					{
 						std::cout << "Koniec gry..." << std::endl;
 						menu_selected_flag = 1;
@@ -78,7 +93,21 @@ int main()
 					}
 						
 				}
-				
+				if (currentState == GameState::Playing){
+					if (event.key.code == sf::Keyboard::Escape){
+						menu_selected_flag = 0;
+						game = Game(window.getSize().x, window.getSize().y);
+						zakonczGre(Ending::Secret_3rd_option, currentState);
+					}
+					if (event.key.code == sf::Keyboard::P) {
+						snapshot = game.zrobZdjecie();
+						std::cout <<"Zdjecie: " << snapshot.getBlocks().size() << "blokow\n";
+					}
+					if (event.key.code == sf::Keyboard::F5) {
+						game.zapiszZdjecie("zapis.txt");
+						std::cout <<"Zdjecie: " << snapshot.getBlocks().size() << "blokow\n";
+					}
+				}
 					
 			}			
 		}
@@ -88,6 +117,17 @@ int main()
 		// wyczysc obszar rysowania
 		window.clear();
 		
+		if(currentState == GameState::Loading){
+			if(game.wczytajGre("zapis.txt")){
+				currentState = GameState::Playing;
+			} else {
+				std::cout << "Nie mozna wczytac zapisu\n";
+				currentState = GameState::Menu;
+				menu_selected_flag = 0;
+			}
+			//break;
+
+		}
 
 		// tutaj umiesc procedury rysujace...
 		if(currentState == GameState::Playing){
@@ -95,9 +135,24 @@ int main()
 			game.render(window);
 			if (game.czyKoniec()){
 				//currentState = GameState::Menu;
-				menu_selected_flag = 0;
-				game = Game(window.getSize().x, window.getSize().y);
+				if (game.getEnding() == Ending::Win){
+					window.clear();
+					SplashScreen splash(window.getSize().x, window.getSize().y, "Wygrales!");
+					splash.draw(window);
+					window.display();
+					myDelay(2000);
+				}
+				if (game.getEnding() == Ending::Lose){
+					currentState = GameState::Display;
+					window.clear();
+					SplashScreen splash(window.getSize().x, window.getSize().y, "Przegrales!");
+					splash.draw(window);
+					window.display();
+					myDelay(2000);
+				}
 				zakonczGre(game.getEnding(), currentState);
+				game = Game(window.getSize().x, window.getSize().y);
+				menu_selected_flag = 0;
 			}
 		}	
 		if(currentState == GameState::Exiting) window.close();
@@ -106,7 +161,8 @@ int main()
 		if(currentState == GameState::Menu)
 			menu.draw(window);
 			
-
+		if(currentState == GameState::Display)
+			splash.draw(window);
 		// ostatnia czynnosc - wyswietl okno wraz zawartoscia
 		window.display();
 	}

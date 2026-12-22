@@ -1,6 +1,5 @@
-# [Projekt 6]
+# [Projekt 7]
 Autor: [Stanislaw Szutowicz]
 Laboratorium informatyki 2026/27
 
-pilka, paletka i bloki
-zrefaktoryzowane
+gra z zapisywaniem postępu

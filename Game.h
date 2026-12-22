@@ -24,6 +24,7 @@ class Paletka {
         float getY() const {return y;};
         float detSzerokosc() const {return szerokosc;};
         float getWysokosc() const {return wysokosc;};
+        void setPosition(sf::Vector2f pos);
 };
 
 class Pilka {
@@ -45,9 +46,10 @@ class Pilka {
         void rysuj(sf::RenderTarget& target) { target.draw(shape); }
         float getx() const { return x; }
         float gety() const { return y; }
-        float getVx() const;
-        float getVy() const;
-        float getRadius() const;
+        float getVx() const {return vx;}
+        float getVy() const {return vy;}
+        float getRadius() const {return radius;}
+        void reset(sf::Vector2f pos, sf::Vector2f vel);
 };
 
 class Stone : public sf::RectangleShape {
@@ -61,7 +63,10 @@ class Stone : public sf::RectangleShape {
         void aktualizujKolor();
         bool isDestroyed() const;
         void draw(sf::RenderTarget &target) const;
+        int getHP () const {return m_punktyZycia;};
 };
+
+#include "GameSave.h"
 
 Pilka::Pilka(float startx, float starty, float svx, float svy, float sradius, float exs, float eys)
     : ex(exs), ey(eys),
@@ -85,7 +90,7 @@ Paletka::Paletka(float sx, float sy, float ssz, float swy, float spr)
 }
 
 Stone::Stone(sf::Vector2f startPos, sf::Vector2f rozmiar, int L)
-    : m_punktyZycia(L), m_jestZniszczony(false)
+    : m_punktyZycia(L), m_jestZniszczony(L <= 0)
 {
     this->setPosition(startPos);
     this->setSize(rozmiar);
@@ -143,6 +148,15 @@ void Paletka::clampToBounds(float szerokosc, float szerOkna){
         x = szerOkna - szerokosc/2;
         shape.setPosition(x, y);
     }
+}
+
+void Paletka::setPosition(sf::Vector2f pos){
+    x = pos.x; y = pos.y; shape.setPosition(x, y);
+}
+
+void Pilka::reset(sf::Vector2f pos, sf::Vector2f vel){
+    x = pos.x; y = pos.y; vx = vel.x; vy = vel.y;
+    shape.setPosition(x, y);
 }
 
 void Pilka::przesun() {
@@ -218,7 +232,7 @@ class Game {
         void processEvents();
         float szer, wys;
         bool koniec = false;
-        Ending scenario = Ending::Secret_3rd_option;
+        Ending scenario;
         
     public:
         Game(float szer, float wys);
@@ -227,6 +241,9 @@ class Game {
         //void run(); //do usuniecia?
         bool czyKoniec() const {return koniec;}
         Ending getEnding() const {return scenario;}
+        GameSave zrobZdjecie() const;
+        bool zapiszZdjecie(const std::string& plik) const;
+        bool wczytajGre(const std::string& plik);
 };
 
 Game::Game(float szer, float wys)
@@ -250,6 +267,24 @@ Game::Game(float szer, float wys)
         };
     }
 };
+
+GameSave Game::zrobZdjecie() const {
+    GameSave s;
+    s.capture(x1, p1, bloki);
+    return s;
+};
+
+bool Game::zapiszZdjecie(const std::string& plik) const {
+    GameSave s = zrobZdjecie();
+    return zrobZdjecie().saveToFile(plik);
+};
+
+bool Game::wczytajGre(const std::string& plik){
+    GameSave s;
+    if (!s.loadFromFile(plik)) return false;
+    s.apply(x1, p1, bloki);
+    return true;
+}
 
 //void Game::processEvents(){
   //  sf::Event event;
@@ -275,12 +310,13 @@ void Game::update(sf::Time dt){
     }
     bool wszystkieZniszczone = std::all_of(bloki.begin(), bloki.end(), [](const Stone& b) {return b.isDestroyed();});
     if (wszystkieZniszczone){
-        koniec = true;
         scenario = Ending::Win;
-    }
-    if (p1.kolizjaPodloga())
         koniec = true;
+    }
+    if (p1.kolizjaPodloga()){
         scenario = Ending::Lose;
+        koniec = true;
+    }
 }
 
 void Game::render(sf::RenderTarget& target){
