@@ -1,5 +1,5 @@
-# [Projekt 1a - git i GitHub - wersjonowanie]
+# [Projekt 4.1]
 Autor: [Stanislaw Szutowicz]
 Laboratorium informatyki 2026/27
 
-to jest opis działania programu
+pilka sie odbija :)
