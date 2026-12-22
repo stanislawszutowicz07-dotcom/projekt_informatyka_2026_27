@@ -4,6 +4,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include <SFML/System/Clock.hpp>
 
 class Paletka {
     private:
@@ -13,42 +14,35 @@ class Paletka {
         float wysokosc;
         float predkosc;
         sf::RectangleShape shape;
-
     public:
         Paletka(float sx, float sy, float ssz, float swy, float spr);
-
         void moveLeft();
         void moveRight();
-        void clampToBounds(float width);
+        void clampToBounds(float width, float theOtherWidth);
         void draw(sf::RenderTarget& target) {target.draw(shape);};
-
         float getX() const {return x;};
         float getY() const {return y;};
         float detSzerokosc() const {return szerokosc;};
         float getWysokosc() const {return wysokosc;};
-
 };
-
 
 class Pilka {
     private:
-        float ex, ey;      // szerokosc i wysokosc okna
-        float x, y;        // srodek pilki
-        float vx, vy;      // predkosc (piksele na klatke)
+        float ex, ey;     
+        float x, y;        
+        float vx, vy;      
         float radius;
         sf::CircleShape shape;
-
     public:
         Pilka(float startx, float starty, float svx, float svy, float sradius, float exs, float eys);
-
         void przesun();
         void odbijy() { vy = -vy; }
         void odbijx() { vx = -vx; }
         void kolizjasciana();
         bool collidePaddle(const Paletka& p);
         bool kolizjaBlok(const sf::FloatRect& r);
+        bool kolizjaPodloga() const {return y + radius > ey;};
         void rysuj(sf::RenderTarget& target) { target.draw(shape); }
-
         float getx() const { return x; }
         float gety() const { return y; }
         float getVx() const;
@@ -61,19 +55,14 @@ class Stone : public sf::RectangleShape {
         int m_punktyZycia;
         bool m_jestZniszczony;
         static const std::array<sf::Color, 4> m_colorLUT;
-
     public:
         Stone(sf::Vector2f startPos, sf::Vector2f rozmiar, int L);
-
         void trafienie();
         void aktualizujKolor();
         bool isDestroyed() const;
         void draw(sf::RenderTarget &target) const;
 };
 
-
-// Jeden konstruktor: najpierw inicjalizujemy pola, potem ustawiamy ksztalt.
-// Kolejnosc na liscie inicjalizacyjnej = kolejnosc deklaracji pol w klasie.
 Pilka::Pilka(float startx, float starty, float svx, float svy, float sradius, float exs, float eys)
     : ex(exs), ey(eys),
       x(startx), y(starty),
@@ -81,7 +70,7 @@ Pilka::Pilka(float startx, float starty, float svx, float svy, float sradius, fl
       radius(sradius > 0 ? sradius : 1)
 {
     shape.setRadius(radius);
-    shape.setOrigin(radius, radius);   // srodek kola w punkcie (x, y)
+    shape.setOrigin(radius, radius);  
     shape.setPosition(x, y);
     shape.setFillColor(sf::Color::White);
 }
@@ -145,14 +134,13 @@ void Paletka::moveRight(){
     }
 }
 
-void Paletka::clampToBounds(float szerokosc){
+void Paletka::clampToBounds(float szerokosc, float szerOkna){
     if (x - szerokosc/2 < 0){
         x = szerokosc/2;
         shape.setPosition(x, y);
     }
-
-    if (x + szerokosc/2 > 640){
-        x = 640 - szerokosc/2;
+    if (x + szerokosc/2 > szerOkna){
+        x = szerOkna - szerokosc/2;
         shape.setPosition(x, y);
     }
 }
@@ -164,8 +152,6 @@ void Pilka::przesun() {
 }
 
 void Pilka::kolizjasciana() {
-    // Uwzgledniamy promien: odbija sie krawedz pilki, nie jej srodek.
-    // Dodatkowo cofamy pilke do wnetrza okna, zeby nie "przykleila sie" do sciany.
     if (x - radius < 0) {
         x = radius;
         odbijx();
@@ -175,24 +161,21 @@ void Pilka::kolizjasciana() {
         odbijx();
         std::cout << "BOOM X\n";
     }
-
     if (y - radius < 0) {
         y = radius;
         odbijy();
         std::cout << "BOOM Y\n";
     } else if (y + radius > ey) {
-        y = ey - radius;
-        odbijy();
+        //y = ey - radius;
+        //odbijy();
         std::cout << "BOOM Y\n";
     }
-
     shape.setPosition(x, y);
 }
 
 bool Pilka::collidePaddle(const Paletka& p) {
     
     sf::FloatRect pal(p.getX() - p.detSzerokosc() / 2, p.getY() - p.getWysokosc() / 2, p.detSzerokosc(), p.getWysokosc());
-    //sf::FloatRect getBounds() const {return shape.getGlobalBounds();}
 
     float ccpx = std::max(pal.left, std::min(x, pal.left + pal.width));
     float ccpy = std::max(pal.top, std::min(y, pal.top + pal.height));
@@ -223,23 +206,41 @@ bool Pilka::kolizjaBlok(const sf::FloatRect& r){
     } return true;
 }
 
-int main() {
-    const unsigned int szer = 640, wys = 480;
+enum class Ending {Win, Lose, Secret_3rd_option };
 
-    sf::RenderWindow window(sf::VideoMode(szer, wys), "symulacja pilki");
-    window.setFramerateLimit(60);
+class Game {
+    private:
+        //sf::RenderWindow window;
+        //sf::Clock m_deltaClock;
+        Paletka x1;
+        Pilka p1;
+        std::vector<Stone> bloki;
+        void processEvents();
+        float szer, wys;
+        bool koniec = false;
+        Ending scenario = Ending::Secret_3rd_option;
+        
+    public:
+        Game(float szer, float wys);
+        void update(sf::Time dt);
+        void render(sf::RenderTarget& target);
+        //void run(); //do usuniecia?
+        bool czyKoniec() const {return koniec;}
+        Ending getEnding() const {return scenario;}
+};
 
-    // Pilka tworzona RAZ, przed petla - inaczej co klatke wracalaby na start.
-    Pilka p1(320, 300, -3, -3, 20, szer, wys);
-
-    Paletka x1(100, 460, 100, 10, 10);
-
-    std::vector<Stone> bloki;
+Game::Game(float szer, float wys)
+    : //window(sf::VideoMode(640,480), "symulacja pilki"),
+      szer(szer), wys(wys),
+      x1(szer / 2, 460, szer * 5/32, 10, 10),
+      p1(szer / 2, wys / 2, -3, -3, 20, szer, wys)
+{
+    //window.setFramerateLimit(60);
+    
     const int ILOSC_KOLUMN = 6;
     const int ILOSC_WIERSZY = 7;
     const float ROZMIAR_BLOKU_Y = 25.f;
     const float ROZMIAR_BLOKU_X = (szer - (ILOSC_KOLUMN + 1) * 2.f) / ILOSC_KOLUMN;
-
     for (int i = 0; i < ILOSC_KOLUMN; i++){
         for (int j = 0; j < ILOSC_WIERSZY; j++){
             float posX = 2.f + i * (ROZMIAR_BLOKU_X + 2.f);
@@ -248,44 +249,62 @@ int main() {
             bloki.emplace_back(sf::Vector2f(posX, posY), sf::Vector2f(ROZMIAR_BLOKU_X, ROZMIAR_BLOKU_Y), L);
         };
     }
+};
 
+//void Game::processEvents(){
+  //  sf::Event event;
+    //    while (window.pollEvent(event)) {
+      //      if (event.type == sf::Event::Closed)
+        //        window.close();
+        //}
+//}
 
-    while (window.isOpen()) {
-        sf::Event event;
-        while (window.pollEvent(event)) {
-            if (event.type == sf::Event::Closed)
-                window.close();
+void Game::update(sf::Time dt){
+    p1.przesun();
+    p1.kolizjasciana();
+    x1.moveLeft();
+    x1.moveRight();
+    x1.clampToBounds(szer * 5/32, szer);
+    p1.collidePaddle(x1);
+    for (Stone& blok : bloki) {
+        if (!blok.isDestroyed() && p1.kolizjaBlok(blok.getGlobalBounds())) {
+            blok.trafienie();
+            p1.przesun();
+            break;
         }
-
-        // Jeden krok ruchu na klatke.
-        p1.przesun();
-        p1.kolizjasciana();
-        x1.moveLeft();
-        x1.moveRight();
-        x1.clampToBounds(100);
-
-        //if (p1.collidePaddle(x1)){
-        //    p1.odbijy();
-        //};
-
-        p1.collidePaddle(x1);
-
-        for (Stone& blok : bloki) {
-            if (!blok.isDestroyed() && p1.kolizjaBlok(blok.getGlobalBounds())) {
-                blok.trafienie();
-                p1.przesun();
-                break;
-            }
-        }
-
-        window.clear();
-        p1.rysuj(window);
-        x1.draw(window);
-        for (const Stone& blok : bloki){
-            blok.draw(window);
-        };
-        window.display();
     }
-
-    return 0;
+    bool wszystkieZniszczone = std::all_of(bloki.begin(), bloki.end(), [](const Stone& b) {return b.isDestroyed();});
+    if (wszystkieZniszczone){
+        koniec = true;
+        scenario = Ending::Win;
+    }
+    if (p1.kolizjaPodloga())
+        koniec = true;
+        scenario = Ending::Lose;
 }
+
+void Game::render(sf::RenderTarget& target){
+    p1.rysuj(target);
+    x1.draw(target);
+    for (const Stone& blok : bloki){
+        blok.draw(target);
+    };
+}
+
+//void Game::run(){
+  //  while (window.isOpen()) {
+    //    //processEvents();
+      //  update();
+        //render();
+    //}
+//}
+
+// W pliku main.cpp:
+//#include "Game.h"
+
+//int main()
+//{
+//    Game game;
+//    game.run();
+//    return 0;
+//}
